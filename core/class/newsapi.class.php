@@ -119,19 +119,25 @@ class newsapi extends eqLogic {
 			$url .= '&' . $key . '=' . urlencode($value);
 		}
 		$number = intval($this->getConfiguration('number')) - 1;
-		log::add('newsapi', 'debug', 'Ask ' . $url . ' for article ' . $number);
+		log::add('newsapi', 'debug', 'Ask ' . preg_replace('/([?&]apiKey=)[^&]*/', '$1***', $url) . ' for article ' . $number);
 		$request_http = new com_http($url);
 		$data = $request_http->exec(30);
 		$data = json_decode($data,true);
-		if ($data["status"] != 'ok') {
+		if (!is_array($data) || !isset($data['status']) || $data['status'] != 'ok') {
+			log::add('newsapi', 'error', __('Réponse invalide de NewsAPI : ', __FILE__) . (isset($data['message']) ? $data['message'] : ''));
 			return;
 		}
-		$this->checkAndUpdateCmd('source', $data["articles"][$number]["source"]["name"]);
-		$this->checkAndUpdateCmd('title', $data["articles"][$number]["title"]);
-		$this->checkAndUpdateCmd('description', $data["articles"][$number]["description"]);
-		$this->checkAndUpdateCmd('url', $data["articles"][$number]["url"]);
-		$this->checkAndUpdateCmd('urlToImage', $data["articles"][$number]["urlToImage"]);
-		$this->checkAndUpdateCmd('content', $data["articles"][$number]["content"]);
+		if (!isset($data['articles'][$number])) {
+			log::add('newsapi', 'debug', 'Article ' . ($number + 1) . ' absent de la réponse');
+			return;
+		}
+		$article = $data['articles'][$number];
+		$this->checkAndUpdateCmd('source', isset($article['source']['name']) ? $article['source']['name'] : '');
+		$this->checkAndUpdateCmd('title', isset($article['title']) ? $article['title'] : '');
+		$this->checkAndUpdateCmd('description', isset($article['description']) ? $article['description'] : '');
+		$this->checkAndUpdateCmd('url', isset($article['url']) ? $article['url'] : '');
+		$this->checkAndUpdateCmd('urlToImage', isset($article['urlToImage']) ? $article['urlToImage'] : '');
+		$this->checkAndUpdateCmd('content', isset($article['content']) ? $article['content'] : '');
 	}
 
 	public function toHtml($_version = 'dashboard') {
